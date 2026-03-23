@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.env
+
+# C++ артефакты
+solver_cpp/rk4_solver
+solver_cpp/rk4_solver.exe
+*.o
+*.out
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Docker
+docker-compose.override.yml
+
+# ОС
+.DS_Store
+Thumbs.db

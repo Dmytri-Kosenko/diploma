@@ -1,0 +1,17 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Установка g++ для компиляции C++ солвера
+RUN apt-get update && apt-get install -y g++ && rm -rf /var/lib/apt/lists/*
+
+RUN pip install --no-cache-dir celery redis
+
+COPY server_worker/ server_worker/
+COPY common/ common/
+COPY solver_cpp/ solver_cpp/
+
+# Компиляция C++ солвера
+RUN cd solver_cpp && g++ -O2 -std=c++17 -o rk4_solver rk4_solver.cpp
+
+CMD ["celery", "-A", "server_worker.celery_app", "worker", "--loglevel=info", "--concurrency=4"]

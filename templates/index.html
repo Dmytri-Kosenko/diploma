@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Решатель ОДУ — метод RK4</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Source+Serif+4:wght@400;600&display=swap');
+:root{--bg:#0a0e17;--sf:#111827;--sf2:#1a2332;--bd:#1e2d3d;--tx:#c9d1d9;--txd:#6b7b8d;--txb:#e6edf3;--ac:#58a6ff;--ac2:#3fb950;--ac3:#f78166;--ac4:#d2a8ff;--dn:#f85149;--ok:#3fb950;--mn:'JetBrains Mono',monospace;--sr:'Source Serif 4',Georgia,serif}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--mn);background:var(--bg);color:var(--tx);min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 49px,rgba(30,45,61,.3) 49px,rgba(30,45,61,.3) 50px),repeating-linear-gradient(90deg,transparent,transparent 49px,rgba(30,45,61,.3) 49px,rgba(30,45,61,.3) 50px);pointer-events:none;z-index:0}
+.container{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:2rem}
+header{margin-bottom:2.5rem;border-bottom:1px solid var(--bd);padding-bottom:1.5rem}
+header h1{font-family:var(--sr);font-size:1.75rem;font-weight:600;color:var(--txb);letter-spacing:-.02em;margin-bottom:.4rem}
+header h1 span{color:var(--ac)}
+header p{font-size:.75rem;color:var(--txd);font-weight:300}
+.main-grid{display:grid;grid-template-columns:360px 1fr;gap:2rem;align-items:start}
+@media(max-width:900px){.main-grid{grid-template-columns:1fr}}
+.panel{background:var(--sf);border:1px solid var(--bd);border-radius:6px;overflow:hidden}
+.panel-header{padding:.75rem 1rem;background:var(--sf2);border-bottom:1px solid var(--bd);font-size:.7rem;font-weight:500;text-transform:uppercase;letter-spacing:.1em;color:var(--txd);display:flex;align-items:center;gap:.5rem}
+.panel-header .dot{width:6px;height:6px;border-radius:50%;background:var(--ac)}
+.panel-body{padding:1rem}
+.preset-grid{display:flex;flex-direction:column;gap:.5rem;margin-bottom:1rem}
+.preset-btn{background:var(--sf2);border:1px solid var(--bd);border-radius:4px;padding:.7rem .6rem;color:var(--tx);cursor:pointer;font-family:var(--mn);font-size:.68rem;text-align:left;transition:all .15s;line-height:1.4}
+.preset-btn:hover{border-color:var(--ac);background:rgba(88,166,255,.05)}
+.preset-btn.active{border-color:var(--ac);background:rgba(88,166,255,.1);box-shadow:0 0 0 1px rgba(88,166,255,.2)}
+.preset-btn .pn{font-weight:500;color:var(--txb);display:block;margin-bottom:2px}
+.preset-btn .pd{color:var(--txd);font-size:.6rem}
+.form-group{margin-bottom:.75rem}
+.form-group label{display:block;font-size:.65rem;color:var(--txd);margin-bottom:.3rem;text-transform:uppercase;letter-spacing:.05em}
+.form-group input,.form-group textarea{width:100%;background:var(--bg);border:1px solid var(--bd);border-radius:3px;padding:.5rem .6rem;color:var(--txb);font-family:var(--mn);font-size:.75rem;transition:border-color .15s}
+.form-group input:focus,.form-group textarea:focus{outline:none;border-color:var(--ac)}
+.form-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem}
+.btn-solve{width:100%;padding:.75rem;background:linear-gradient(135deg,#1a5fb4,#2d6a9f);border:1px solid var(--ac);border-radius:4px;color:#fff;font-family:var(--mn);font-size:.8rem;font-weight:500;cursor:pointer;transition:all .2s;letter-spacing:.05em;margin-top:.5rem}
+.btn-solve:hover{background:linear-gradient(135deg,#2565bf,#3878b0)}
+.btn-solve:disabled{opacity:.4;cursor:not-allowed}
+.status-bar{margin-top:.75rem;padding:.5rem .75rem;border-radius:3px;font-size:.7rem;display:none}
+.status-bar.pending{display:block;background:rgba(88,166,255,.1);border:1px solid rgba(88,166,255,.3);color:var(--ac)}
+.status-bar.success{display:block;background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.3);color:var(--ok)}
+.status-bar.failure{display:block;background:rgba(248,81,73,.1);border:1px solid rgba(248,81,73,.3);color:var(--dn)}
+.status-bar .spinner{display:inline-block;width:12px;height:12px;border:2px solid var(--ac);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.results-area{display:flex;flex-direction:column;gap:1.5rem}
+.chart-container{position:relative;height:350px}
+.metrics-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
+.metric-card{background:var(--sf2);border:1px solid var(--bd);border-radius:4px;padding:.75rem;text-align:center}
+.metric-card .value{font-size:1.1rem;font-weight:600;color:var(--txb)}
+.metric-card .label{font-size:.6rem;color:var(--txd);margin-top:.25rem;text-transform:uppercase;letter-spacing:.05em}
+.chart-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media(max-width:900px){.chart-row{grid-template-columns:1fr}.metrics-grid{grid-template-columns:repeat(2,1fr)}}
+.placeholder-msg{display:flex;align-items:center;justify-content:center;height:300px;color:var(--txd);font-size:.8rem;text-align:center;line-height:1.6}
+.arch{margin-top:1.5rem;padding:1rem;background:var(--sf2);border:1px solid var(--bd);border-radius:4px;font-size:.63rem;color:var(--txd);line-height:1.6;white-space:pre;overflow-x:auto}
+/* Task Queue */
+.queue-list{display:flex;flex-direction:column;gap:.4rem}
+.queue-empty{color:var(--txd);font-size:.7rem;text-align:center;padding:1.5rem 0}
+.task-row{display:grid;grid-template-columns:auto 1fr auto auto;gap:.6rem;align-items:center;padding:.5rem .65rem;background:var(--sf2);border:1px solid var(--bd);border-radius:4px;font-size:.65rem;cursor:pointer;transition:all .15s}
+.task-row:hover{border-color:var(--ac);background:rgba(88,166,255,.04)}
+.task-row.active{border-color:var(--ac);background:rgba(88,166,255,.08)}
+.task-row .task-id{color:var(--txd);font-size:.6rem}
+.task-row .task-name{color:var(--txb);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task-row .task-time{color:var(--txd);font-size:.6rem;text-align:right;white-space:nowrap}
+.task-status{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:10px;font-size:.58rem;font-weight:500;white-space:nowrap}
+.task-status.st-pending{background:rgba(88,166,255,.15);color:var(--ac)}
+.task-status.st-started{background:rgba(210,168,255,.15);color:var(--ac4)}
+.task-status.st-success{background:rgba(63,185,80,.15);color:var(--ok)}
+.task-status.st-failure{background:rgba(248,81,73,.15);color:var(--dn)}
+.task-status .mini-spin{display:inline-block;width:8px;height:8px;border:1.5px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--bd);border-radius:3px}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1><span>RK4</span> — Асинхронное решение систем ОДУ</h1>
+<p>Веб-сервер + очередь задач + решатель на C++ &nbsp;|&nbsp; Метод Рунге-Кутты 4-го порядка</p>
+</header>
+<div class="main-grid">
+<div>
+<div class="panel">
+<div class="panel-header"><div class="dot"></div> Выбор задачи</div>
+<div class="panel-body"><div class="preset-grid" id="presetGrid"></div></div>
+</div>
+<div class="panel" style="margin-top:1rem">
+<div class="panel-header"><div class="dot" style="background:var(--ac3)"></div> Параметры</div>
+<div class="panel-body">
+<div class="form-group"><label>Параметры задачи</label><textarea id="paramsInput" rows="2"></textarea></div>
+<div class="form-group"><label>Начальные условия y₀</label><input type="text" id="y0Input"></div>
+<div class="form-row">
+<div class="form-group"><label>t начало</label><input type="number" id="tStartInput" value="0" step="0.1"></div>
+<div class="form-group"><label>t конец</label><input type="number" id="tEndInput" value="10" step="1"></div>
+<div class="form-group"><label>шаг h</label><input type="number" id="hInput" value="0.01" step="0.001"></div>
+</div>
+<button class="btn-solve" id="solveBtn" onclick="submitTask()">▶ РЕШИТЬ</button>
+<div class="status-bar" id="statusBar"></div>
+</div>
+</div>
+<div class="arch">┌──────────────────────────────────────┐
+│  Сервер 1: Веб-интерфейс + API       │
+│  Приём задач → постановка в очередь   │
+│  Опрос статуса → выдача результата    │
+└──────────┬───────────────────────────┘
+           │ Очередь задач (Redis)
+┌──────────▼───────────────────────────┐
+│  Сервер 2: Обработчик задач           │
+│  Получение задачи → запуск            │
+│    решателя C++ (метод RK4)        │
+│  Возврат результата в хранилище       │
+└──────────────────────────────────────┘</div>
+</div>
+<div class="results-area">
+<div class="panel">
+<div class="panel-header"><div class="dot" style="background:var(--ac2)"></div> Метрики</div>
+<div class="panel-body">
+<div class="metrics-grid">
+<div class="metric-card"><div class="value" id="mSys">—</div><div class="label">Задача</div></div>
+<div class="metric-card"><div class="value" id="mDim">—</div><div class="label">Размерность</div></div>
+<div class="metric-card"><div class="value" id="mSt">—</div><div class="label">Шагов RK4</div></div>
+<div class="metric-card"><div class="value" id="mT">—</div><div class="label">Время решения</div></div>
+</div></div></div>
+<div class="panel">
+<div class="panel-header"><div class="dot" style="background:#f0e68c"></div> Очередь задач</div>
+<div class="panel-body">
+<div class="queue-list" id="queueList"><div class="queue-empty">Задач пока нет. Нажмите «Решить», чтобы поставить задачу в очередь.</div></div>
+</div></div>
+<div class="panel">
+<div class="panel-header"><div class="dot" style="background:var(--ac4)"></div> Решение</div>
+<div class="panel-body">
+<div id="chartPH" class="placeholder-msg">Выберите задачу и нажмите «Решить» для построения графиков</div>
+<div class="chart-container" id="mainChartC" style="display:none"><canvas id="mainChart"></canvas></div>
+</div></div>
+<div class="chart-row" id="chartRow" style="display:none">
+<div class="panel">
+<div class="panel-header"><div class="dot" style="background:var(--ac3)"></div> Фазовый портрет / Положения тел</div>
+<div class="panel-body"><div class="chart-container"><canvas id="phaseChart"></canvas></div></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+let curPreset=null,curSys=null,mainChart=null,phaseChart=null;
+const C=['#58a6ff','#3fb950','#f78166','#d2a8ff','#f0e68c','#ff6b9d','#79c0ff','#56d364','#ffa657','#bc8cff'];
+
+// ===== Task queue state =====
+const tasks = []; // {id, name, preset, status, startedAt, elapsed, result, error, pollId}
+let activeTaskId = null;
+
+const PRESETS={
+harmonic:{name:"Гармонический осциллятор",desc:"x'' + ω²x = 0 — мгновенное решение",system:"harmonic",params:{omega:2},y0:[1,0],t_start:0,t_end:10,h:0.01,type:"harmonic"},
+nbody_10:{name:"10 тел (быстрая)",desc:"Гравитация, 40 уравнений, < 1 с",system:"nbody",params:{N:10,G:1.0,eps:0.05},y0:null,t_start:0,t_end:10,h:0.005,type:"nbody"},
+nbody_1000:{name:"1000 тел (тяжёлая)",desc:"Гравитация, 4000 уравнений, ~15-25 с",system:"nbody",params:{N:1000,G:0.005,eps:0.05},y0:null,t_start:0,t_end:5,h:0.01,type:"nbody"},
+};
+
+function mkNbodyY0(N,seed=42){
+    let s=seed,r=()=>{s=(s*16807)%2147483647;return(s-1)/2147483646};
+    let y0=[];
+    for(let i=0;i<N;i++){let a=2*Math.PI*i/N+(r()-.5)*.2,rd=2+(r()-.5)*.6,v=.3;y0.push(rd*Math.cos(a),rd*Math.sin(a),-v*Math.sin(a),v*Math.cos(a))}
+    return y0;
+}
+
+function init(){
+    const g=document.getElementById('presetGrid');
+    for(const[k,p]of Object.entries(PRESETS)){
+        const b=document.createElement('button');b.className='preset-btn';
+        b.innerHTML=`<span class="pn">${p.name}</span><span class="pd">${p.desc}</span>`;
+        b.onclick=()=>selectPreset(k);b.dataset.key=k;g.appendChild(b);
+    }
+    selectPreset('harmonic');
+}
+
+function selectPreset(k){
+    curPreset=k;const p=PRESETS[k];curSys=p.system;
+    document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelector(`[data-key="${k}"]`).classList.add('active');
+    document.getElementById('paramsInput').value=JSON.stringify(p.params);
+    let y0=p.y0||mkNbodyY0(p.params.N);
+    document.getElementById('y0Input').value=p.type==='nbody'?`[${y0.length} значений — задаются автоматически]`:y0.join(', ');
+    document.getElementById('tStartInput').value=p.t_start;
+    document.getElementById('tEndInput').value=p.t_end;
+    document.getElementById('hInput').value=p.h;
+}
+
+// ===== Queue rendering =====
+function renderQueue(){
+    const list=document.getElementById('queueList');
+    if(tasks.length===0){list.innerHTML='<div class="queue-empty">Задач пока нет. Нажмите «Решить», чтобы поставить задачу в очередь.</div>';return}
+    list.innerHTML='';
+    // newest first
+    for(let i=tasks.length-1;i>=0;i--){
+        const t=tasks[i];
+        const row=document.createElement('div');
+        row.className='task-row'+(activeTaskId===t.id?' active':'');
+        row.onclick=()=>selectTask(t.id);
+
+        const statusCls = t.status==='PENDING'?'st-pending':t.status==='STARTED'?'st-started':t.status==='SUCCESS'?'st-success':'st-failure';
+        const statusIcon = (t.status==='PENDING'||t.status==='STARTED')?'<span class="mini-spin"></span> ':'';
+        const statusText = t.status==='PENDING'?'В очереди':t.status==='STARTED'?'Решается':t.status==='SUCCESS'?'Выполнено':'Ошибка';
+
+        let timeText='';
+        if(t.status==='SUCCESS'&&t.elapsed){let ms=t.elapsed;let u='мс';if(ms>1000){ms/=1000;u='с'}timeText=ms.toFixed(ms<100?1:0)+' '+u}
+        else if(t.status==='STARTED'||t.status==='PENDING'){timeText=fmtAge(t.startedAt)}
+
+        row.innerHTML=`
+            <span class="task-status ${statusCls}">${statusIcon}${statusText}</span>
+            <span class="task-name">${t.name}</span>
+            <span class="task-time">${timeText}</span>
+            <span class="task-id">${t.id.slice(0,8)}</span>
+        `;
+        list.appendChild(row);
+    }
+}
+
+function fmtAge(ts){if(!ts)return'';const s=Math.floor((Date.now()-ts)/1000);if(s<60)return s+'с назад';return Math.floor(s/60)+'м назад'}
+
+function selectTask(id){
+    activeTaskId=id;
+    renderQueue();
+    const t=tasks.find(x=>x.id===id);
+    if(t&&t.status==='SUCCESS'&&t.result){
+        curPreset=t.preset;
+        displayResults(t.result);
+        showStatus('success',`✓ Решено за ${fmtMs(t.elapsed)} (${t.result.n_steps} шагов, размерность ${t.result.dimension})`);
+    }else if(t&&t.status==='FAILURE'){
+        showStatus('failure','✗ '+t.error);
+    }
+}
+
+function fmtMs(ms){if(!ms)return'?';let u='мс';if(ms>1000){ms/=1000;u='с'}return ms.toFixed(ms<100?1:0)+' '+u}
+
+// ===== Submit =====
+async function submitTask(){
+    const btn=document.getElementById('solveBtn');
+    let params,y0;
+    try{params=JSON.parse(document.getElementById('paramsInput').value)}catch(e){showStatus('failure','Ошибка формата параметров');return}
+    const p=PRESETS[curPreset];
+    if(p.type==='nbody'){y0=p.y0||mkNbodyY0(params.N||p.params.N)}
+    else{try{y0=document.getElementById('y0Input').value.split(',').map(Number)}catch(e){showStatus('failure','Ошибка y₀');return}}
+
+    const body={system:curSys,params,y0,t_start:+document.getElementById('tStartInput').value,t_end:+document.getElementById('tEndInput').value,h:+document.getElementById('hInput').value};
+    showStatus('pending','<span class="spinner"></span> Отправка...');
+
+    try{
+        const resp=await fetch('/api/solve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        const data=await resp.json();const tid=data.task_id;
+
+        // Add to queue
+        const task={id:tid,name:p.name,preset:curPreset,status:'PENDING',startedAt:Date.now(),elapsed:null,result:null,error:null,pollId:null};
+        tasks.push(task);
+        activeTaskId=tid;
+        renderQueue();
+        showStatus('pending',`<span class="spinner"></span> ${tid.slice(0,8)}... в очереди`);
+
+        // Start polling for THIS task
+        task.pollId=setInterval(async()=>{
+            try{
+                const sr=await fetch(`/api/status/${tid}`);const sd=await sr.json();
+                const prev=task.status;
+                task.status=sd.status;
+
+                if(sd.status==='STARTED'&&prev!=='STARTED'){
+                    renderQueue();
+                    if(activeTaskId===tid)showStatus('pending','<span class="spinner"></span> Решатель C++ работает...');
+                }
+                else if(sd.status==='SUCCESS'){
+                    clearInterval(task.pollId);
+                    task.result=sd.result;
+                    task.elapsed=sd.result.elapsed_ms;
+                    renderQueue();
+                    if(activeTaskId===tid){
+                        showStatus('success',`✓ Решено за ${fmtMs(task.elapsed)} (${sd.result.n_steps} шагов, размерность ${sd.result.dimension})`);
+                        displayResults(sd.result);
+                    }
+                }
+                else if(sd.status==='FAILURE'){
+                    clearInterval(task.pollId);
+                    task.error=sd.error||'Неизвестная ошибка';
+                    renderQueue();
+                    if(activeTaskId===tid)showStatus('failure','✗ '+task.error);
+                }
+                // Update time display periodically
+                else { renderQueue(); }
+            }catch(e){clearInterval(task.pollId);task.status='FAILURE';task.error=e.message;renderQueue();}
+        },500);
+    }catch(e){showStatus('failure','✗ '+e.message);}
+}
+
+function showStatus(t,h){const b=document.getElementById('statusBar');b.className=`status-bar ${t}`;b.innerHTML=h}
+
+function displayResults(res){
+    const{system,dimension,n_steps,elapsed_ms,t,y}=res;
+    const p=PRESETS[curPreset]||{};
+    document.getElementById('mSys').textContent=p.name||system;
+    document.getElementById('mDim').textContent=dimension;
+    document.getElementById('mSt').textContent=n_steps.toLocaleString();
+    document.getElementById('mT').textContent=fmtMs(elapsed_ms);
+    document.getElementById('chartPH').style.display='none';
+    document.getElementById('mainChartC').style.display='block';
+    document.getElementById('chartRow').style.display='grid';
+
+    if(mainChart)mainChart.destroy();
+    if(phaseChart)phaseChart.destroy();
+
+    if(system==='harmonic'){
+        mainChart=new Chart(document.getElementById('mainChart'),{type:'line',
+            data:{datasets:[
+                {label:'x(t)',data:t.map((ti,i)=>({x:ti,y:y[i][0]})),borderColor:C[0],borderWidth:1.5,pointRadius:0},
+                {label:'v(t)',data:t.map((ti,i)=>({x:ti,y:y[i][1]})),borderColor:C[1],borderWidth:1.5,pointRadius:0},
+            ]},options:chartOpts('t','y(t)')});
+        phaseChart=new Chart(document.getElementById('phaseChart'),{type:'scatter',
+            data:{datasets:[{label:'x от v (фазовый портрет)',data:t.map((_,i)=>({x:y[i][0],y:y[i][1]})),borderColor:C[0],backgroundColor:'transparent',showLine:true,borderWidth:1,pointRadius:0}]},
+            options:chartOpts('x','v')});
+    } else {
+        const N=dimension/4;const show=Math.min(N,8);
+        mainChart=new Chart(document.getElementById('mainChart'),{type:'line',
+            data:{datasets:Array.from({length:show},(_,bi)=>({
+                label:`тело ${bi}: координата x(t)`,data:t.map((ti,idx)=>({x:ti,y:y[idx][4*bi]})),
+                borderColor:C[bi%C.length],borderWidth:1,pointRadius:0}))},
+            options:chartOpts('t','x(t)')});
+        const last=y[y.length-1];
+        const pts=[];for(let i=0;i<N;i++)pts.push({x:last[4*i],y:last[4*i+1]});
+        phaseChart=new Chart(document.getElementById('phaseChart'),{type:'scatter',
+            data:{datasets:[{label:`Положения ${N} тел (t=${t[t.length-1].toFixed(1)})`,data:pts,backgroundColor:C[0],pointRadius:N>100?1.5:3}]},
+            options:chartOpts('x','y')});
+    }
+}
+
+function chartOpts(xl,yl){return{responsive:true,maintainAspectRatio:false,animation:{duration:400},
+    scales:{x:{type:'linear',title:{display:true,text:xl,color:'#6b7b8d'},grid:{color:'rgba(30,45,61,.5)'},ticks:{color:'#6b7b8d'}},
+            y:{title:{display:true,text:yl,color:'#6b7b8d'},grid:{color:'rgba(30,45,61,.5)'},ticks:{color:'#6b7b8d'}}},
+    plugins:{legend:{labels:{color:'#c9d1d9',font:{family:'JetBrains Mono',size:11}}}}}}
+
+init();
+</script>
+</body>
+</html>
