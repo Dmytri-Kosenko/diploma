@@ -6,8 +6,8 @@ venv/
 .env
 
 # C++ артефакты
-solver_cpp/rk4_solver
-solver_cpp/rk4_solver.exe
+solver_cpp/solver
+solver_cpp/solver.exe
 *.o
 *.out
 

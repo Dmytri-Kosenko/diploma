@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Решатель ОДУ — метод RK4</title>
+<title>Решатель ОДУ — асинхронные численные методы</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Source+Serif+4:wght@400;600&display=swap');
@@ -32,6 +32,7 @@ header p{font-size:.75rem;color:var(--txd);font-weight:300}
 .form-group input,.form-group textarea{width:100%;background:var(--bg);border:1px solid var(--bd);border-radius:3px;padding:.5rem .6rem;color:var(--txb);font-family:var(--mn);font-size:.75rem;transition:border-color .15s}
 .form-group input:focus,.form-group textarea:focus{outline:none;border-color:var(--ac)}
 .form-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem}
+.form-row-2{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
 .btn-solve{width:100%;padding:.75rem;background:linear-gradient(135deg,#1a5fb4,#2d6a9f);border:1px solid var(--ac);border-radius:4px;color:#fff;font-family:var(--mn);font-size:.8rem;font-weight:500;cursor:pointer;transition:all .2s;letter-spacing:.05em;margin-top:.5rem}
 .btn-solve:hover{background:linear-gradient(135deg,#2565bf,#3878b0)}
 .btn-solve:disabled{opacity:.4;cursor:not-allowed}
@@ -42,13 +43,13 @@ header p{font-size:.75rem;color:var(--txd);font-weight:300}
 .status-bar .spinner{display:inline-block;width:12px;height:12px;border:2px solid var(--ac);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle;margin-right:6px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .results-area{display:flex;flex-direction:column;gap:1.5rem}
-.chart-container{position:relative;height:350px}
+.chart-container{position:relative;height:340px}
+.chart-container.compact{height:240px}
 .metrics-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
 .metric-card{background:var(--sf2);border:1px solid var(--bd);border-radius:4px;padding:.75rem;text-align:center}
 .metric-card .value{font-size:1.1rem;font-weight:600;color:var(--txb)}
 .metric-card .label{font-size:.6rem;color:var(--txd);margin-top:.25rem;text-transform:uppercase;letter-spacing:.05em}
-.chart-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
-@media(max-width:900px){.chart-row{grid-template-columns:1fr}.metrics-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:900px){.metrics-grid{grid-template-columns:repeat(2,1fr)}}
 .placeholder-msg{display:flex;align-items:center;justify-content:center;height:300px;color:var(--txd);font-size:.8rem;text-align:center;line-height:1.6}
 .arch{margin-top:1.5rem;padding:1rem;background:var(--sf2);border:1px solid var(--bd);border-radius:4px;font-size:.63rem;color:var(--txd);line-height:1.6;white-space:pre;overflow-x:auto}
 /* Task Queue */
@@ -66,14 +67,31 @@ header p{font-size:.75rem;color:var(--txd);font-weight:300}
 .task-status.st-success{background:rgba(63,185,80,.15);color:var(--ok)}
 .task-status.st-failure{background:rgba(248,81,73,.15);color:var(--dn)}
 .task-status .mini-spin{display:inline-block;width:8px;height:8px;border:1.5px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+/* Body list (collapsible) */
+.body-search{width:100%;background:var(--bg);border:1px solid var(--bd);border-radius:3px;padding:.5rem .6rem;color:var(--txb);font-family:var(--mn);font-size:.72rem;margin-bottom:.6rem}
+.body-search:focus{outline:none;border-color:var(--ac)}
+.body-list{display:flex;flex-direction:column;gap:.4rem;max-height:none}
+.body-item{background:var(--sf2);border:1px solid var(--bd);border-radius:4px;overflow:hidden;transition:all .15s}
+.body-item.expanded{border-color:var(--ac4)}
+.body-header{padding:.6rem .7rem;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto auto;gap:.6rem;align-items:center;font-size:.7rem;transition:background .15s;user-select:none}
+.body-header:hover{background:rgba(210,168,255,.04)}
+.body-item.expanded .body-header{background:rgba(210,168,255,.06);border-bottom:1px solid var(--bd)}
+.body-arrow{color:var(--ac4);font-size:.7rem;transition:transform .2s;display:inline-block;width:10px;text-align:center}
+.body-item.expanded .body-arrow{transform:rotate(90deg)}
+.body-name{color:var(--txb);font-weight:500}
+.body-coords{color:var(--txd);font-size:.62rem;font-family:var(--mn);white-space:nowrap}
+.body-content{display:none;padding:1rem;background:var(--bg)}
+.body-item.expanded .body-content{display:block}
+.body-load-more{margin-top:.5rem;padding:.6rem;text-align:center;background:var(--sf2);border:1px dashed var(--bd);border-radius:4px;font-size:.65rem;color:var(--txd);cursor:pointer;transition:all .15s}
+.body-load-more:hover{border-color:var(--ac);color:var(--ac)}
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--bd);border-radius:3px}
 </style>
 </head>
 <body>
 <div class="container">
 <header>
-<h1><span>RK4</span> — Асинхронное решение систем ОДУ</h1>
-<p>Веб-сервер + очередь задач + решатель на C++ &nbsp;|&nbsp; Метод Рунге-Кутты 4-го порядка</p>
+<h1><span>ODE</span> — Асинхронное решение систем ОДУ</h1>
+<p>Веб-сервер + очередь задач + решатель на C++ &nbsp;|&nbsp; Численные методы решения задачи Коши</p>
 </header>
 <div class="main-grid">
 <div>
@@ -83,16 +101,8 @@ header p{font-size:.75rem;color:var(--txd);font-weight:300}
 </div>
 <div class="panel" style="margin-top:1rem">
 <div class="panel-header"><div class="dot" style="background:var(--ac3)"></div> Параметры</div>
-<div class="panel-body">
-<div class="form-group"><label>Параметры задачи</label><textarea id="paramsInput" rows="2"></textarea></div>
-<div class="form-group"><label>Начальные условия y₀</label><input type="text" id="y0Input"></div>
-<div class="form-row">
-<div class="form-group"><label>t начало</label><input type="number" id="tStartInput" value="0" step="0.1"></div>
-<div class="form-group"><label>t конец</label><input type="number" id="tEndInput" value="10" step="1"></div>
-<div class="form-group"><label>шаг h</label><input type="number" id="hInput" value="0.01" step="0.001"></div>
-</div>
-<button class="btn-solve" id="solveBtn" onclick="submitTask()">▶ РЕШИТЬ</button>
-<div class="status-bar" id="statusBar"></div>
+<div class="panel-body" id="paramsBody">
+<!-- Заполняется JavaScript-ом в зависимости от выбранной задачи -->
 </div>
 </div>
 <div class="arch">┌──────────────────────────────────────┐
@@ -104,7 +114,7 @@ header p{font-size:.75rem;color:var(--txd);font-weight:300}
 ┌──────────▼───────────────────────────┐
 │  Сервер 2: Обработчик задач           │
 │  Получение задачи → запуск            │
-│    решателя C++ (метод RK4)        │
+│    решателя C++ (выбранный метод)     │
 │  Возврат результата в хранилище       │
 └──────────────────────────────────────┘</div>
 </div>
@@ -115,7 +125,7 @@ header p{font-size:.75rem;color:var(--txd);font-weight:300}
 <div class="metrics-grid">
 <div class="metric-card"><div class="value" id="mSys">—</div><div class="label">Задача</div></div>
 <div class="metric-card"><div class="value" id="mDim">—</div><div class="label">Размерность</div></div>
-<div class="metric-card"><div class="value" id="mSt">—</div><div class="label">Шагов RK4</div></div>
+<div class="metric-card"><div class="value" id="mSt">—</div><div class="label">Шагов</div></div>
 <div class="metric-card"><div class="value" id="mT">—</div><div class="label">Время решения</div></div>
 </div></div></div>
 <div class="panel">
@@ -125,32 +135,90 @@ header p{font-size:.75rem;color:var(--txd);font-weight:300}
 </div></div>
 <div class="panel">
 <div class="panel-header"><div class="dot" style="background:var(--ac4)"></div> Решение</div>
-<div class="panel-body">
-<div id="chartPH" class="placeholder-msg">Выберите задачу и нажмите «Решить» для построения графиков</div>
-<div class="chart-container" id="mainChartC" style="display:none"><canvas id="mainChart"></canvas></div>
+<div class="panel-body" id="resultsBody">
+<div class="placeholder-msg">Выберите задачу и нажмите «Решить» для построения графиков</div>
 </div></div>
-<div class="chart-row" id="chartRow" style="display:none">
-<div class="panel">
-<div class="panel-header"><div class="dot" style="background:var(--ac3)"></div> Фазовый портрет / Положения тел</div>
-<div class="panel-body"><div class="chart-container"><canvas id="phaseChart"></canvas></div></div>
 </div>
 </div>
 </div>
-</div>
-</div>
+
 <script>
-let curPreset=null,curSys=null,mainChart=null,phaseChart=null;
+let curPreset=null,curSys=null,charts={},pollId=null;
 const C=['#58a6ff','#3fb950','#f78166','#d2a8ff','#f0e68c','#ff6b9d','#79c0ff','#56d364','#ffa657','#bc8cff'];
 
-// ===== Task queue state =====
-const tasks = []; // {id, name, preset, status, startedAt, elapsed, result, error, pollId}
-let activeTaskId = null;
+const tasks=[];
+let activeTaskId=null;
 
 const PRESETS={
-harmonic:{name:"Гармонический осциллятор",desc:"x'' + ω²x = 0 — мгновенное решение",system:"harmonic",params:{omega:2},y0:[1,0],t_start:0,t_end:10,h:0.01,type:"harmonic"},
-nbody_10:{name:"10 тел (быстрая)",desc:"Гравитация, 40 уравнений, < 1 с",system:"nbody",params:{N:10,G:1.0,eps:0.05},y0:null,t_start:0,t_end:10,h:0.005,type:"nbody"},
-nbody_1000:{name:"1000 тел (тяжёлая)",desc:"Гравитация, 4000 уравнений, ~15-25 с",system:"nbody",params:{N:1000,G:0.005,eps:0.05},y0:null,t_start:0,t_end:5,h:0.01,type:"nbody"},
+harmonic:{name:"Гармонический осциллятор",desc:"x'' + ω²x = 0 — мгновенное решение",system:"harmonic",type:"harmonic"},
+nbody:{name:"Гравитационная задача N тел",desc:"Гравитация по закону Ньютона, размерность 4N",system:"nbody",type:"nbody"},
 };
+
+// Стандартные параметры по умолчанию для пресетов
+const DEFAULTS={
+harmonic:{omega:2,x0:1,v0:0,t_start:0,t_end:10,h:0.01},
+nbody:{N:50,G:0.5,eps:0.05,t_start:0,t_end:10,h:0.01},
+};
+
+// Параметры в виде формы для каждой задачи
+function renderParamsForm(){
+    const body=document.getElementById('paramsBody');
+    if(curSys==='harmonic'){
+        const d=DEFAULTS.harmonic;
+        body.innerHTML=`
+        <div class="form-group">
+            <label>Метод решения</label>
+            <select id="p_method" style="width:100%;background:var(--bg);border:1px solid var(--bd);border-radius:3px;padding:.5rem .6rem;color:var(--txb);font-family:var(--mn);font-size:.75rem">
+                <option value="rk4">Рунге-Кутта 4 (явный)</option>
+                <option value="trapezoid">Трапеции (неявный)</option>
+                <option value="adams4">Адамс-Башфорт 4 (многошаговый)</option>
+                <option value="am2">Адамс-Моултон 2 (неявный)</option>
+                <option value="pece">Прогноз-коррекция AB4-AM4</option>
+            </select>
+        </div>
+        <div class="form-row-2">
+            <div class="form-group"><label>ω (омега)</label><input type="number" id="p_omega" value="${d.omega}" step="0.1"></div>
+            <div class="form-group"><label>x(0)</label><input type="number" id="p_x0" value="${d.x0}" step="0.1"></div>
+        </div>
+        <div class="form-row-2">
+            <div class="form-group"><label>v(0)</label><input type="number" id="p_v0" value="${d.v0}" step="0.1"></div>
+            <div class="form-group"><label>шаг h</label><input type="number" id="p_h" value="${d.h}" step="0.001"></div>
+        </div>
+        <div class="form-row-2">
+            <div class="form-group"><label>t начало</label><input type="number" id="p_tstart" value="${d.t_start}" step="0.5"></div>
+            <div class="form-group"><label>t конец</label><input type="number" id="p_tend" value="${d.t_end}" step="0.5"></div>
+        </div>
+        <button class="btn-solve" onclick="submitTask()">▶ РЕШИТЬ</button>
+        <div class="status-bar" id="statusBar"></div>`;
+    } else if(curSys==='nbody'){
+        const d=DEFAULTS.nbody;
+        body.innerHTML=`
+        <div class="form-group">
+            <label>Метод решения</label>
+            <select id="p_method" style="width:100%;background:var(--bg);border:1px solid var(--bd);border-radius:3px;padding:.5rem .6rem;color:var(--txb);font-family:var(--mn);font-size:.75rem">
+                <option value="rk4">Рунге-Кутта 4 (явный)</option>
+                <option value="trapezoid">Трапеции (неявный)</option>
+                <option value="adams4">Адамс-Башфорт 4 (многошаговый)</option>
+                <option value="am2">Адамс-Моултон 2 (неявный)</option>
+                <option value="pece">Прогноз-коррекция AB4-AM4</option>
+            </select>
+        </div>
+        <div class="form-row-2">
+            <div class="form-group"><label>N (число тел)</label><input type="number" id="p_N" value="${d.N}" min="2" max="2000" step="10"></div>
+            <div class="form-group"><label>G (гравитация)</label><input type="number" id="p_G" value="${d.G}" step="0.1"></div>
+        </div>
+        <div class="form-row-2">
+            <div class="form-group"><label>ε (смягчение)</label><input type="number" id="p_eps" value="${d.eps}" step="0.01"></div>
+            <div class="form-group"><label>шаг h</label><input type="number" id="p_h" value="${d.h}" step="0.001"></div>
+        </div>
+        <div class="form-row-2">
+            <div class="form-group"><label>t начало</label><input type="number" id="p_tstart" value="${d.t_start}" step="1"></div>
+            <div class="form-group"><label>t конец</label><input type="number" id="p_tend" value="${d.t_end}" step="1"></div>
+        </div>
+        <button class="btn-solve" onclick="submitTask()">▶ РЕШИТЬ</button>
+        <div class="status-bar" id="statusBar"></div>`;
+    }
+}
 
 function mkNbodyY0(N,seed=42){
     let s=seed,r=()=>{s=(s*16807)%2147483647;return(s-1)/2147483646};
@@ -170,162 +238,201 @@ function init(){
 }
 
 function selectPreset(k){
-    curPreset=k;const p=PRESETS[k];curSys=p.system;
+    curPreset=k;curSys=PRESETS[k].system;
     document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
     document.querySelector(`[data-key="${k}"]`).classList.add('active');
-    document.getElementById('paramsInput').value=JSON.stringify(p.params);
-    let y0=p.y0||mkNbodyY0(p.params.N);
-    document.getElementById('y0Input').value=p.type==='nbody'?`[${y0.length} значений — задаются автоматически]`:y0.join(', ');
-    document.getElementById('tStartInput').value=p.t_start;
-    document.getElementById('tEndInput').value=p.t_end;
-    document.getElementById('hInput').value=p.h;
+    renderParamsForm();
 }
 
-// ===== Queue rendering =====
-function renderQueue(){
-    const list=document.getElementById('queueList');
-    if(tasks.length===0){list.innerHTML='<div class="queue-empty">Задач пока нет. Нажмите «Решить», чтобы поставить задачу в очередь.</div>';return}
-    list.innerHTML='';
-    // newest first
-    for(let i=tasks.length-1;i>=0;i--){
-        const t=tasks[i];
-        const row=document.createElement('div');
-        row.className='task-row'+(activeTaskId===t.id?' active':'');
-        row.onclick=()=>selectTask(t.id);
-
-        const statusCls = t.status==='PENDING'?'st-pending':t.status==='STARTED'?'st-started':t.status==='SUCCESS'?'st-success':'st-failure';
-        const statusIcon = (t.status==='PENDING'||t.status==='STARTED')?'<span class="mini-spin"></span> ':'';
-        const statusText = t.status==='PENDING'?'В очереди':t.status==='STARTED'?'Решается':t.status==='SUCCESS'?'Выполнено':'Ошибка';
-
-        let timeText='';
-        if(t.status==='SUCCESS'&&t.elapsed){let ms=t.elapsed;let u='мс';if(ms>1000){ms/=1000;u='с'}timeText=ms.toFixed(ms<100?1:0)+' '+u}
-        else if(t.status==='STARTED'||t.status==='PENDING'){timeText=fmtAge(t.startedAt)}
-
-        row.innerHTML=`
-            <span class="task-status ${statusCls}">${statusIcon}${statusText}</span>
-            <span class="task-name">${t.name}</span>
-            <span class="task-time">${timeText}</span>
-            <span class="task-id">${t.id.slice(0,8)}</span>
-        `;
-        list.appendChild(row);
-    }
-}
-
-function fmtAge(ts){if(!ts)return'';const s=Math.floor((Date.now()-ts)/1000);if(s<60)return s+'с назад';return Math.floor(s/60)+'м назад'}
-
-function selectTask(id){
-    activeTaskId=id;
-    renderQueue();
-    const t=tasks.find(x=>x.id===id);
-    if(t&&t.status==='SUCCESS'&&t.result){
-        curPreset=t.preset;
-        displayResults(t.result);
-        showStatus('success',`✓ Решено за ${fmtMs(t.elapsed)} (${t.result.n_steps} шагов, размерность ${t.result.dimension})`);
-    }else if(t&&t.status==='FAILURE'){
-        showStatus('failure','✗ '+t.error);
-    }
-}
-
-function fmtMs(ms){if(!ms)return'?';let u='мс';if(ms>1000){ms/=1000;u='с'}return ms.toFixed(ms<100?1:0)+' '+u}
-
-// ===== Submit =====
 async function submitTask(){
-    const btn=document.getElementById('solveBtn');
-    let params,y0;
-    try{params=JSON.parse(document.getElementById('paramsInput').value)}catch(e){showStatus('failure','Ошибка формата параметров');return}
-    const p=PRESETS[curPreset];
-    if(p.type==='nbody'){y0=p.y0||mkNbodyY0(params.N||p.params.N)}
-    else{try{y0=document.getElementById('y0Input').value.split(',').map(Number)}catch(e){showStatus('failure','Ошибка y₀');return}}
-
-    const body={system:curSys,params,y0,t_start:+document.getElementById('tStartInput').value,t_end:+document.getElementById('tEndInput').value,h:+document.getElementById('hInput').value};
+    let body;
+    const method=document.getElementById('p_method').value;
+    if(curSys==='harmonic'){
+        const omega=+document.getElementById('p_omega').value;
+        const x0=+document.getElementById('p_x0').value;
+        const v0=+document.getElementById('p_v0').value;
+        body={system:'harmonic',method,params:{omega},y0:[x0,v0],
+              t_start:+document.getElementById('p_tstart').value,
+              t_end:+document.getElementById('p_tend').value,
+              h:+document.getElementById('p_h').value};
+    } else {
+        const N=+document.getElementById('p_N').value;
+        const G=+document.getElementById('p_G').value;
+        const eps=+document.getElementById('p_eps').value;
+        body={system:'nbody',method,params:{N,G,eps},y0:mkNbodyY0(N),
+              t_start:+document.getElementById('p_tstart').value,
+              t_end:+document.getElementById('p_tend').value,
+              h:+document.getElementById('p_h').value};
+    }
     showStatus('pending','<span class="spinner"></span> Отправка...');
-
+    const methodNames={rk4:'RK4',trapezoid:'Трапеции',adams4:'Адамс-4',am2:'AM2',pece:'Прогноз-коррекция'};
     try{
         const resp=await fetch('/api/solve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
         const data=await resp.json();const tid=data.task_id;
-
-        // Add to queue
-        const task={id:tid,name:p.name,preset:curPreset,status:'PENDING',startedAt:Date.now(),elapsed:null,result:null,error:null,pollId:null};
+        const taskName=curSys==='harmonic'?`Осциллятор [${methodNames[method]}]`:`N тел (N=${body.params.N}) [${methodNames[method]}]`;
+        const task={id:tid,name:taskName,preset:curPreset,system:curSys,method,params:body.params,
+                    status:'PENDING',startedAt:Date.now(),elapsed:null,result:null,error:null,pollId:null};
         tasks.push(task);
-        activeTaskId=tid;
-        renderQueue();
+        activeTaskId=tid;renderQueue();
         showStatus('pending',`<span class="spinner"></span> ${tid.slice(0,8)}... в очереди`);
-
-        // Start polling for THIS task
         task.pollId=setInterval(async()=>{
             try{
                 const sr=await fetch(`/api/status/${tid}`);const sd=await sr.json();
-                const prev=task.status;
-                task.status=sd.status;
-
-                if(sd.status==='STARTED'&&prev!=='STARTED'){
-                    renderQueue();
-                    if(activeTaskId===tid)showStatus('pending','<span class="spinner"></span> Решатель C++ работает...');
-                }
+                const prev=task.status;task.status=sd.status;
+                if(sd.status==='STARTED'&&prev!=='STARTED'){renderQueue();
+                    if(activeTaskId===tid)showStatus('pending','<span class="spinner"></span> Решатель C++ работает...');}
                 else if(sd.status==='SUCCESS'){
                     clearInterval(task.pollId);
-                    task.result=sd.result;
-                    task.elapsed=sd.result.elapsed_ms;
+                    task.result=sd.result;task.elapsed=sd.result.elapsed_ms;
                     renderQueue();
                     if(activeTaskId===tid){
                         showStatus('success',`✓ Решено за ${fmtMs(task.elapsed)} (${sd.result.n_steps} шагов, размерность ${sd.result.dimension})`);
-                        displayResults(sd.result);
+                        displayResults(task);
                     }
-                }
-                else if(sd.status==='FAILURE'){
+                } else if(sd.status==='FAILURE'){
                     clearInterval(task.pollId);
-                    task.error=sd.error||'Неизвестная ошибка';
-                    renderQueue();
+                    task.error=sd.error||'Неизвестная ошибка';renderQueue();
                     if(activeTaskId===tid)showStatus('failure','✗ '+task.error);
-                }
-                // Update time display periodically
-                else { renderQueue(); }
+                } else { renderQueue(); }
             }catch(e){clearInterval(task.pollId);task.status='FAILURE';task.error=e.message;renderQueue();}
         },500);
     }catch(e){showStatus('failure','✗ '+e.message);}
 }
 
-function showStatus(t,h){const b=document.getElementById('statusBar');b.className=`status-bar ${t}`;b.innerHTML=h}
-
-function displayResults(res){
-    const{system,dimension,n_steps,elapsed_ms,t,y}=res;
-    const p=PRESETS[curPreset]||{};
-    document.getElementById('mSys').textContent=p.name||system;
-    document.getElementById('mDim').textContent=dimension;
-    document.getElementById('mSt').textContent=n_steps.toLocaleString();
-    document.getElementById('mT').textContent=fmtMs(elapsed_ms);
-    document.getElementById('chartPH').style.display='none';
-    document.getElementById('mainChartC').style.display='block';
-    document.getElementById('chartRow').style.display='grid';
-
-    if(mainChart)mainChart.destroy();
-    if(phaseChart)phaseChart.destroy();
-
-    if(system==='harmonic'){
-        mainChart=new Chart(document.getElementById('mainChart'),{type:'line',
-            data:{datasets:[
-                {label:'x(t)',data:t.map((ti,i)=>({x:ti,y:y[i][0]})),borderColor:C[0],borderWidth:1.5,pointRadius:0},
-                {label:'v(t)',data:t.map((ti,i)=>({x:ti,y:y[i][1]})),borderColor:C[1],borderWidth:1.5,pointRadius:0},
-            ]},options:chartOpts('t','y(t)')});
-        phaseChart=new Chart(document.getElementById('phaseChart'),{type:'scatter',
-            data:{datasets:[{label:'x от v (фазовый портрет)',data:t.map((_,i)=>({x:y[i][0],y:y[i][1]})),borderColor:C[0],backgroundColor:'transparent',showLine:true,borderWidth:1,pointRadius:0}]},
-            options:chartOpts('x','v')});
-    } else {
-        const N=dimension/4;const show=Math.min(N,8);
-        mainChart=new Chart(document.getElementById('mainChart'),{type:'line',
-            data:{datasets:Array.from({length:show},(_,bi)=>({
-                label:`тело ${bi}: координата x(t)`,data:t.map((ti,idx)=>({x:ti,y:y[idx][4*bi]})),
-                borderColor:C[bi%C.length],borderWidth:1,pointRadius:0}))},
-            options:chartOpts('t','x(t)')});
-        const last=y[y.length-1];
-        const pts=[];for(let i=0;i<N;i++)pts.push({x:last[4*i],y:last[4*i+1]});
-        phaseChart=new Chart(document.getElementById('phaseChart'),{type:'scatter',
-            data:{datasets:[{label:`Положения ${N} тел (t=${t[t.length-1].toFixed(1)})`,data:pts,backgroundColor:C[0],pointRadius:N>100?1.5:3}]},
-            options:chartOpts('x','y')});
+function renderQueue(){
+    const list=document.getElementById('queueList');
+    if(tasks.length===0){list.innerHTML='<div class="queue-empty">Задач пока нет. Нажмите «Решить», чтобы поставить задачу в очередь.</div>';return}
+    list.innerHTML='';
+    for(let i=tasks.length-1;i>=0;i--){
+        const t=tasks[i];
+        const row=document.createElement('div');
+        row.className='task-row'+(activeTaskId===t.id?' active':'');
+        row.onclick=()=>selectTask(t.id);
+        const cls=t.status==='PENDING'?'st-pending':t.status==='STARTED'?'st-started':t.status==='SUCCESS'?'st-success':'st-failure';
+        const icon=(t.status==='PENDING'||t.status==='STARTED')?'<span class="mini-spin"></span> ':'';
+        const txt=t.status==='PENDING'?'В очереди':t.status==='STARTED'?'Вычисляется':t.status==='SUCCESS'?'Выполнено':'Ошибка';
+        let timeText='';
+        if(t.status==='SUCCESS'&&t.elapsed)timeText=fmtMs(t.elapsed);
+        else if(t.status==='STARTED'||t.status==='PENDING')timeText=fmtAge(t.startedAt);
+        row.innerHTML=`<span class="task-status ${cls}">${icon}${txt}</span><span class="task-name">${t.name}</span><span class="task-time">${timeText}</span><span class="task-id">${t.id.slice(0,8)}</span>`;
+        list.appendChild(row);
     }
 }
 
-function chartOpts(xl,yl){return{responsive:true,maintainAspectRatio:false,animation:{duration:400},
+function fmtAge(ts){if(!ts)return'';const s=Math.floor((Date.now()-ts)/1000);if(s<60)return s+'с назад';return Math.floor(s/60)+'м назад'}
+function fmtMs(ms){if(!ms)return'?';let u='мс';if(ms>1000){ms/=1000;u='с'}return ms.toFixed(ms<100?1:0)+' '+u}
+
+function selectTask(id){
+    activeTaskId=id;renderQueue();
+    const t=tasks.find(x=>x.id===id);
+    if(t&&t.status==='SUCCESS'&&t.result){
+        displayResults(t);
+        showStatus('success',`✓ Решено за ${fmtMs(t.elapsed)} (${t.result.n_steps} шагов, размерность ${t.result.dimension})`);
+    } else if(t&&t.status==='FAILURE'){showStatus('failure','✗ '+t.error);}
+}
+
+function showStatus(t,h){const b=document.getElementById('statusBar');if(b){b.className=`status-bar ${t}`;b.innerHTML=h}}
+
+// Главная функция отображения результата
+function displayResults(task){
+    const{system,dimension,n_steps,elapsed_ms,t,y}=task.result;
+    document.getElementById('mSys').textContent=task.name;
+    document.getElementById('mDim').textContent=dimension;
+    document.getElementById('mSt').textContent=n_steps.toLocaleString();
+    document.getElementById('mT').textContent=fmtMs(elapsed_ms);
+
+    // Уничтожаем все старые графики
+    Object.values(charts).forEach(c=>{try{c.destroy()}catch(e){}});
+    charts={};
+
+    const body=document.getElementById('resultsBody');
+
+    if(system==='harmonic'){
+        body.innerHTML=`<div class="chart-container"><canvas id="ch_harmonic"></canvas></div>`;
+        charts.harmonic=new Chart(document.getElementById('ch_harmonic'),{
+            type:'line',
+            data:{datasets:[
+                {label:'x(t)',data:t.map((ti,i)=>({x:ti,y:y[i][0]})),borderColor:C[0],borderWidth:1.5,pointRadius:0},
+                {label:'v(t)',data:t.map((ti,i)=>({x:ti,y:y[i][1]})),borderColor:C[1],borderWidth:1.5,pointRadius:0},
+            ]},
+            options:chartOpts('t','значение')
+        });
+    } else if(system==='nbody'){
+        const N=dimension/4;
+        body.innerHTML=`
+            <input type="text" class="body-search" id="bodySearch" placeholder="Поиск тела по номеру (например: 5 или 42)...">
+            <div class="body-list" id="bodyList"></div>`;
+        renderBodyList(task,'');
+        document.getElementById('bodySearch').addEventListener('input',(e)=>{
+            renderBodyList(task,e.target.value);
+        });
+    }
+}
+
+function renderBodyList(task,filter){
+    const{dimension,t,y}=task.result;
+    const N=dimension/4;
+    const list=document.getElementById('bodyList');
+    list.innerHTML='';
+    const f=filter.trim();
+    let count=0;
+    for(let i=0;i<N;i++){
+        if(f!==''&&!String(i).includes(f))continue;
+        const item=document.createElement('div');
+        item.className='body-item';item.dataset.idx=i;
+        const xLast=y[y.length-1][4*i].toFixed(2);
+        const yLast=y[y.length-1][4*i+1].toFixed(2);
+        item.innerHTML=`
+            <div class="body-header">
+                <span class="body-arrow">▶</span>
+                <span class="body-name">Тело ${i}</span>
+                <span class="body-coords">x=${xLast}, y=${yLast}</span>
+                <span class="body-coords" style="color:var(--ac4)">↗</span>
+            </div>
+            <div class="body-content"></div>`;
+        item.querySelector('.body-header').addEventListener('click',()=>toggleBody(item,task,i));
+        list.appendChild(item);
+        count++;
+        if(count>=200&&f===''){
+            const more=document.createElement('div');
+            more.className='body-load-more';
+            more.textContent=`Показано 200 из ${N}. Используйте поиск, чтобы найти остальные.`;
+            list.appendChild(more);
+            break;
+        }
+    }
+    if(count===0){
+        list.innerHTML='<div class="queue-empty">Тел с таким номером не найдено</div>';
+    }
+}
+
+function toggleBody(item,task,bodyIdx){
+    const expanded=item.classList.toggle('expanded');
+    if(!expanded){
+        // Убираем график при сворачивании
+        const k='body_'+bodyIdx;
+        if(charts[k]){try{charts[k].destroy()}catch(e){}delete charts[k]}
+        return;
+    }
+    const content=item.querySelector('.body-content');
+    if(content.dataset.rendered==='1')return;
+    content.dataset.rendered='1';
+    const canvasId='ch_body_'+bodyIdx;
+    content.innerHTML=`<div class="chart-container compact"><canvas id="${canvasId}"></canvas></div>`;
+    const{t,y}=task.result;
+    setTimeout(()=>{
+        charts['body_'+bodyIdx]=new Chart(document.getElementById(canvasId),{
+            type:'line',
+            data:{datasets:[
+                {label:'x(t)',data:t.map((ti,i)=>({x:ti,y:y[i][4*bodyIdx]})),borderColor:C[0],borderWidth:1.5,pointRadius:0},
+                {label:'y(t)',data:t.map((ti,i)=>({x:ti,y:y[i][4*bodyIdx+1]})),borderColor:C[2],borderWidth:1.5,pointRadius:0},
+            ]},
+            options:chartOpts('t','координата')
+        });
+    },10);
+}
+
+function chartOpts(xl,yl){return{responsive:true,maintainAspectRatio:false,animation:{duration:300},
     scales:{x:{type:'linear',title:{display:true,text:xl,color:'#6b7b8d'},grid:{color:'rgba(30,45,61,.5)'},ticks:{color:'#6b7b8d'}},
             y:{title:{display:true,text:yl,color:'#6b7b8d'},grid:{color:'rgba(30,45,61,.5)'},ticks:{color:'#6b7b8d'}}},
     plugins:{legend:{labels:{color:'#c9d1d9',font:{family:'JetBrains Mono',size:11}}}}}}
